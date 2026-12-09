@@ -1,0 +1,1855 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04060b">
+<title>나비의 벽</title>
+<style>
+  :root{
+    --txt:#eaf4ff;
+    --txt-dim:rgba(226,240,255,.62);
+    --glass:rgba(9,13,24,.52);
+    --glass-2:rgba(255,255,255,.06);
+    --brd:rgba(180,220,255,.16);
+    --accent:#5ee7ff;
+    --accent-soft:rgba(94,231,255,.18);
+    --pct:50%;
+  }
+  body.light-ui{
+    --txt:#3b2f24;
+    --txt-dim:rgba(59,47,36,.6);
+    --glass:rgba(255,252,246,.62);
+    --glass-2:rgba(120,90,60,.06);
+    --brd:rgba(120,90,60,.16);
+    --accent:#c4713f;
+    --accent-soft:rgba(196,113,63,.14);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden;background:#000}
+  body{
+    font-family:Pretendard,system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+    -webkit-tap-highlight-color:transparent;
+    -webkit-user-select:none;user-select:none;
+    overscroll-behavior:none;
+    color:var(--txt);
+  }
+  canvas#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+  body.immersive canvas#scene{cursor:none}
+
+  /* ── 인트로 ── */
+  .intro{
+    position:fixed;left:0;right:0;top:36%;text-align:center;pointer-events:none;
+    animation:introFade 5s cubic-bezier(.2,.7,.3,1) forwards;
+    z-index:3;
+  }
+  .intro::before{
+    content:"";position:absolute;left:50%;top:50%;
+    width:min(820px,140vw);height:min(460px,64vh);
+    transform:translate(-50%,-52%);
+    background:radial-gradient(closest-side,rgba(3,6,12,.78),rgba(3,6,12,.4) 52%,rgba(3,6,12,0) 78%);
+    z-index:-1;
+  }
+  body.light-ui .intro::before{
+    background:radial-gradient(closest-side,rgba(255,250,242,.8),rgba(255,250,242,.45) 52%,rgba(255,250,242,0) 78%);
+  }
+  .intro h1{
+    font-family:Hahmlet,serif;font-weight:300;
+    font-size:clamp(28px,8.6vw,54px);letter-spacing:.24em;text-indent:.24em;
+    margin:0 0 .55em;color:#eaf8ff;
+    text-shadow:0 0 26px rgba(110,220,255,.55),0 0 70px rgba(70,170,255,.28);
+  }
+  .intro p{
+    margin:0;font-size:clamp(10px,3vw,13px);letter-spacing:.2em;
+    color:rgba(214,238,255,.6);text-transform:lowercase;
+  }
+  .intro .rule{width:46px;height:1px;margin:0 auto 1.6em;background:linear-gradient(90deg,transparent,rgba(150,225,255,.7),transparent)}
+  body.light-ui .intro h1{color:#463527;text-shadow:0 0 26px rgba(255,255,255,.9)}
+  body.light-ui .intro p{color:rgba(70,53,39,.6)}
+  body.light-ui .intro .rule{background:linear-gradient(90deg,transparent,rgba(120,85,50,.55),transparent)}
+  @keyframes introFade{
+    0%{opacity:0;transform:translateY(12px)}
+    14%{opacity:1;transform:translateY(0)}
+    68%{opacity:1}
+    100%{opacity:0}
+  }
+
+  /* ── 힌트 ── */
+  .hint{
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(178px + env(safe-area-inset-bottom));
+    font-size:12px;letter-spacing:.08em;color:var(--txt-dim);
+    padding:7px 15px;border-radius:99px;
+    background:rgba(8,12,22,.34);border:1px solid rgba(180,220,255,.1);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    opacity:0;transition:opacity .7s ease;pointer-events:none;z-index:4;white-space:nowrap;
+    max-width:calc(100vw - 40px);overflow:hidden;text-overflow:ellipsis;
+  }
+  body.light-ui .hint{background:rgba(255,252,246,.6);border-color:rgba(120,90,60,.12)}
+  .hint.show{opacity:1}
+
+  /* ── 컨트롤 독 ── */
+  .dock{
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(12px + env(safe-area-inset-bottom));
+    width:min(560px,calc(100vw - 20px));
+    padding:11px 12px 12px;
+    border-radius:24px;
+    background:var(--glass);
+    border:1px solid var(--brd);
+    box-shadow:0 18px 46px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.09);
+    backdrop-filter:blur(22px) saturate(150%);
+    -webkit-backdrop-filter:blur(22px) saturate(150%);
+    z-index:6;
+    transition:transform .5s cubic-bezier(.3,1,.4,1),opacity .35s ease;
+    display:flex;flex-direction:column;gap:9px;
+  }
+  body.immersive .dock{transform:translate(-50%,130%);opacity:0;pointer-events:none}
+
+  .row{display:flex;align-items:center;gap:8px;min-width:0}
+  .row-2{justify-content:space-between;flex-wrap:wrap}
+
+  .seg{display:flex;gap:3px;padding:3px;border-radius:14px;background:var(--glass-2);width:100%}
+  .seg button{
+    flex:1;appearance:none;border:0;background:transparent;color:var(--txt-dim);
+    font:inherit;font-size:12.5px;letter-spacing:.02em;
+    padding:8px 0;border-radius:11px;cursor:pointer;
+    transition:color .25s,background .3s,box-shadow .3s;
+    min-width:0;
+  }
+  .seg button:active{transform:scale(.98)}
+  .seg button.on{
+    color:#061018;background:var(--accent);
+    box-shadow:0 0 0 1px rgba(255,255,255,.15),0 4px 16px -2px var(--accent-soft);
+    font-weight:600;
+  }
+  body:not(.light-ui) .seg button.on{color:#04121a;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+  body.light-ui .seg button.on{color:#fff8f1}
+
+  .swatches{display:flex;gap:7px;align-items:center}
+  .sw{
+    width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.22);
+    padding:0;cursor:pointer;position:relative;appearance:none;
+    transition:transform .25s,box-shadow .3s;
+  }
+  .sw:active{transform:scale(.92)}
+  .sw::after{
+    content:"";position:absolute;inset:-4px;border-radius:50%;
+    border:1px solid transparent;transition:border-color .3s;
+  }
+  .sw.on::after{border-color:rgba(255,255,255,.7)}
+  body.light-ui .sw.on::after{border-color:rgba(70,50,30,.6)}
+  .sw[data-theme="cyan"]{background:linear-gradient(140deg,#a6f4ff,#3fc9ff 55%,#1d7dd6)}
+  .sw[data-theme="pastel"]{background:linear-gradient(140deg,#ffd7f2,#cdb6ff 45%,#a8ecff)}
+  .sw[data-theme="gold"]{background:linear-gradient(140deg,#fff0c2,#ffc061 55%,#e08a1e)}
+  .sw[data-theme="rainbow"]{background:conic-gradient(#ff8fbf,#ffd479,#9dffb0,#8fd6ff,#c2a6ff,#ff8fbf)}
+
+  .chips{display:flex;gap:5px}
+  .chip{
+    appearance:none;border:1px solid var(--brd);background:transparent;
+    color:var(--txt-dim);font:inherit;font-size:11.5px;letter-spacing:.02em;
+    padding:6px 10px;border-radius:99px;cursor:pointer;white-space:nowrap;
+    transition:color .25s,border-color .25s,background .25s;
+  }
+  .chip.on{color:var(--txt);border-color:var(--accent);background:var(--accent-soft)}
+
+  .slider-row{gap:10px}
+  .lbl{font-size:11.5px;color:var(--txt-dim);letter-spacing:.08em;flex:none}
+  input[type="range"]{
+    -webkit-appearance:none;appearance:none;flex:1;min-width:60px;height:22px;background:transparent;cursor:pointer;margin:0;
+  }
+  input[type="range"]::-webkit-slider-runnable-track{
+    height:4px;border-radius:99px;
+    background:linear-gradient(90deg,var(--accent) var(--pct),rgba(255,255,255,.16) var(--pct));
+  }
+  body.light-ui input[type="range"]::-webkit-slider-runnable-track{
+    background:linear-gradient(90deg,var(--accent) var(--pct),rgba(90,70,50,.16) var(--pct));
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;
+    background:#fff;border:2px solid var(--accent);margin-top:-5.5px;
+    box-shadow:0 0 12px var(--accent-soft);
+  }
+  input[type="range"]::-moz-range-track{height:4px;border-radius:99px;background:rgba(255,255,255,.16)}
+  input[type="range"]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid var(--accent)}
+  .val{font-size:12px;letter-spacing:.04em;color:var(--txt-dim);min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+
+  .ghost{
+    appearance:none;border:1px solid var(--brd);background:var(--glass-2);
+    color:var(--txt);font:inherit;font-size:11.5px;letter-spacing:.06em;
+    padding:7px 11px;border-radius:11px;cursor:pointer;white-space:nowrap;
+    display:inline-flex;align-items:center;gap:5px;flex:none;
+    transition:border-color .25s,background .25s;
+  }
+  .ghost:hover{border-color:var(--accent)}
+
+  /* ── 몰입 모드 복귀 버튼 ── */
+  .reveal{
+    position:fixed;right:calc(14px + env(safe-area-inset-right));
+    bottom:calc(14px + env(safe-area-inset-bottom));
+    width:42px;height:42px;border-radius:50%;
+    border:1px solid rgba(180,220,255,.16);
+    background:rgba(8,12,22,.3);color:rgba(230,245,255,.55);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    font-size:17px;line-height:1;cursor:pointer;z-index:7;
+    opacity:0;pointer-events:none;transform:scale(.8);
+    transition:opacity .4s ease,transform .4s cubic-bezier(.3,1.4,.5,1),background .3s;
+  }
+  body.immersive .reveal{opacity:.34;pointer-events:auto;transform:scale(1)}
+  body.immersive .reveal:hover{opacity:1;background:rgba(8,12,22,.55)}
+  body.light-ui .reveal{background:rgba(255,252,246,.5);color:rgba(60,45,30,.75);border-color:rgba(120,90,60,.16)}
+
+  @media (min-width:760px){
+    .dock{width:min(680px,calc(100vw - 40px));padding:13px 16px 15px;border-radius:26px;gap:10px}
+    .seg button{font-size:13.5px;padding:9px 0}
+    .hint{bottom:calc(186px + env(safe-area-inset-bottom));font-size:12.5px}
+  }
+  @media (max-height:520px){
+    .hint{display:none}
+    .dock{gap:6px;padding:8px 10px 9px}
+    .seg button{padding:6px 0;font-size:12px}
+  }
+
+  /* ── 카메라 행 · 미리보기 · 안내 배너 ── */
+  .cam-row{gap:6px;flex-wrap:wrap;align-items:center}
+  .cam-btn{
+    appearance:none;border:1px solid var(--brd);background:var(--glass-2);
+    color:var(--txt);font:inherit;font-size:12px;letter-spacing:.03em;
+    padding:8px 12px;border-radius:12px;cursor:pointer;white-space:nowrap;
+    display:inline-flex;align-items:center;gap:7px;flex:none;
+    transition:border-color .25s,background .25s,color .25s,box-shadow .3s;
+  }
+  .cam-btn:hover{border-color:var(--accent)}
+  .cam-btn .dot{
+    width:7px;height:7px;border-radius:50%;flex:none;
+    background:rgba(210,228,245,.32);
+    transition:background .3s,box-shadow .3s;
+  }
+  body.cam-on .cam-btn{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-soft)}
+  body.cam-on .cam-btn .dot{background:var(--accent);box-shadow:0 0 9px var(--accent)}
+  body.cam-live .cam-btn .dot{animation:camPulse 2s ease-in-out infinite}
+  @keyframes camPulse{0%,100%{opacity:1}50%{opacity:.28}}
+  .cam-only{display:none!important}
+  body.cam-on .cam-only{display:inline-flex!important}
+  .cam-badge{
+    margin-left:auto;font-size:11px;letter-spacing:.04em;color:var(--txt-dim);
+    display:inline-flex;align-items:center;gap:6px;padding:4px 2px;white-space:nowrap;
+    transition:color .3s;
+  }
+  .cam-badge i{
+    width:16px;height:3px;border-radius:99px;background:rgba(255,255,255,.18);
+    transition:background .3s,box-shadow .3s;
+  }
+  body.cam-hot .cam-badge{color:var(--txt)}
+  body.cam-hot .cam-badge i{background:var(--accent);box-shadow:0 0 10px var(--accent)}
+  body.light-ui .cam-badge i{background:rgba(120,90,60,.22)}
+  body.light-ui.cam-hot .cam-badge i{background:var(--accent);box-shadow:none}
+  .ghost:disabled{opacity:.42;cursor:default}
+
+  .cam-pip{
+    position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));
+    width:min(210px,32vw);min-width:104px;aspect-ratio:4/3;
+    border-radius:16px;overflow:hidden;z-index:8;
+    border:1px solid rgba(180,220,255,.22);background:#04070d;
+    box-shadow:0 14px 38px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.05);
+    opacity:0;transform:translateY(-10px) scale(.94);pointer-events:none;
+    transition:opacity .4s ease,transform .45s cubic-bezier(.3,1,.4,1);
+  }
+  body.cam-on:not(.cam-pip-off) .cam-pip{opacity:1;transform:none;pointer-events:auto}
+  body.immersive:not(.cam-pip-off) .cam-pip{opacity:.92}
+  .cam-pip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000}
+  body.cam-front .cam-pip video{transform:scaleX(-1)}
+  .cam-pip .pip-label{
+    position:absolute;left:9px;bottom:7px;font-size:10px;letter-spacing:.1em;
+    color:rgba(232,244,255,.8);text-shadow:0 1px 4px rgba(0,0,0,.8);pointer-events:none;
+  }
+  .cam-pip .pip-close{
+    position:absolute;right:6px;top:6px;width:24px;height:24px;padding:0;
+    border-radius:50%;border:1px solid rgba(255,255,255,.22);
+    background:rgba(5,9,16,.5);color:#dff1ff;font-size:11px;line-height:22px;
+    cursor:pointer;opacity:.7;transition:opacity .25s,background .25s;
+  }
+  .cam-pip .pip-close:hover{opacity:1;background:rgba(5,9,16,.78)}
+
+  .banner{
+    position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));
+    transform:translate(-50%,-16px);
+    width:min(540px,calc(100vw - 24px));z-index:24;
+    padding:13px 15px 14px;border-radius:17px;
+    background:rgba(9,13,23,.9);border:1px solid rgba(180,220,255,.22);
+    box-shadow:0 20px 50px rgba(0,0,0,.55);
+    backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);
+    opacity:0;pointer-events:none;
+    transition:opacity .3s ease,transform .45s cubic-bezier(.3,1,.4,1);
+  }
+  body.light-ui .banner{background:rgba(255,251,244,.95);border-color:rgba(120,90,60,.22)}
+  .banner.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .banner.warn{border-color:rgba(255,196,107,.45)}
+  .banner .bt{margin:0 0 4px;font-size:13px;font-weight:700;letter-spacing:.01em}
+  .banner .bx{margin:0;font-size:12px;line-height:1.62;color:var(--txt-dim);word-break:keep-all}
+  .banner .bactions{display:flex;gap:7px;margin-top:10px}
+  .banner .bactions button{
+    appearance:none;border:1px solid var(--brd);background:var(--glass-2);
+    color:var(--txt);font:inherit;font-size:11.5px;padding:7px 13px;border-radius:10px;cursor:pointer;
+  }
+  .banner .bactions button.bprimary{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .banner .bactions button[hidden]{display:none}
+
+  .intro .cam-tip{
+    margin-top:1.15em;font-size:clamp(10px,3vw,12px);letter-spacing:.05em;
+    color:rgba(206,232,255,.54);
+  }
+  body.light-ui .intro .cam-tip{color:rgba(70,53,39,.58)}
+
+  @media (max-width:430px){
+    .cam-badge{margin-left:0;order:9}
+    .cam-pip{width:min(150px,32vw)}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene" aria-label="인터랙티브 나비의 벽"></canvas>
+
+<div class="cam-pip" id="camPip" aria-hidden="true">
+  <video id="camVideo" playsinline muted autoplay disablepictureinpicture></video>
+  <span class="pip-label">미리보기</span>
+  <button type="button" class="pip-close" id="pipClose" aria-label="미리보기 창 닫기">✕</button>
+</div>
+
+<div class="banner" id="banner" role="status" aria-live="polite">
+  <p class="bt" id="bannerTitle"></p>
+  <p class="bx" id="bannerText"></p>
+  <div class="bactions">
+    <button type="button" class="bprimary" id="bannerAction">다시 시도</button>
+    <button type="button" id="bannerClose">닫기</button>
+  </div>
+</div>
+
+<div class="intro" id="intro">
+  <div class="rule"></div>
+  <h1>나비의 벽</h1>
+  <p>the wall that gives you butterflies</p>
+  <p class="cam-tip">📷 카메라를 켜면 손을 따라 날아갑니다</p>
+</div>
+
+<div class="hint" id="hint">손끝을 따라 나비가 모여듭니다</div>
+
+<button class="reveal" id="reveal" aria-label="컨트롤 열기">⋯</button>
+
+<div class="dock" id="dock" role="group" aria-label="나비 월 컨트롤">
+  <div class="row">
+    <div class="seg" id="modes">
+      <button type="button" data-mode="gather">모이기</button>
+      <button type="button" data-mode="scatter">흩어지기</button>
+      <button type="button" data-mode="summon">소환</button>
+    </div>
+  </div>
+  <div class="row row-2">
+    <div class="swatches" id="themes" role="group" aria-label="나비 색">
+      <button type="button" class="sw" data-theme="cyan" aria-label="시안 블루"></button>
+      <button type="button" class="sw" data-theme="pastel" aria-label="몽환 파스텔"></button>
+      <button type="button" class="sw" data-theme="gold" aria-label="골드 앰버"></button>
+      <button type="button" class="sw" data-theme="rainbow" aria-label="무지개"></button>
+    </div>
+    <div class="chips" id="bgs" role="group" aria-label="배경">
+      <button type="button" class="chip" data-bg="black">프로젝션</button>
+      <button type="button" class="chip" data-bg="night">밤하늘</button>
+      <button type="button" class="chip" data-bg="wall">따뜻한 벽</button>
+    </div>
+  </div>
+  <div class="row slider-row">
+    <span class="lbl">나비</span>
+    <input id="count" type="range" min="15" max="100" step="1" value="42" aria-label="나비 수">
+    <span class="val" id="countVal">42마리</span>
+    <button type="button" class="ghost" id="immerse" aria-label="컨트롤 숨기기">⤢ 몰입</button>
+  </div>
+  <div class="row cam-row">
+    <button type="button" class="cam-btn" id="camToggle" aria-pressed="false" aria-label="카메라 켜기">
+      <span class="dot"></span>📷 카메라
+    </button>
+    <button type="button" class="ghost cam-only" id="camFlip" title="전면·후면 카메라 바꾸기">⇄ 전환</button>
+    <button type="button" class="ghost cam-only" id="camPreview" aria-pressed="true" title="작은 미리보기 창 켜고 끄기">◲ 미리보기</button>
+    <span class="cam-badge cam-only" id="camBadge"><i></i><span id="camBadgeText">손 추적</span></span>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ══════════════════════════════════════════════
+     상태 저장 · 복원
+     ══════════════════════════════════════════════ */
+  var DEFAULTS = { mode: 'gather', theme: 'cyan', bg: 'black', count: 42 };
+  var VALID = {
+    mode: ['gather', 'scatter', 'summon'],
+    theme: ['cyan', 'pastel', 'gold', 'rainbow'],
+    bg: ['black', 'night', 'wall']
+  };
+
+  function lsGet(key, fallback) {
+    try {
+      var v = localStorage.getItem(key);
+      return (v === null || v === undefined) ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function lsSet(key, value) {
+    try { localStorage.setItem(key, String(value)); } catch (e) {}
+  }
+
+  var S = {
+    mode: pick('butterflyWall.mode', 'mode'),
+    theme: pick('butterflyWall.theme', 'theme'),
+    bg: pick('butterflyWall.bg', 'bg'),
+    count: clampCount(parseInt(lsGet('butterflyWall.count', DEFAULTS.count), 10))
+  };
+  function pick(key, name) {
+    var v = lsGet(key, DEFAULTS[name]);
+    return VALID[name].indexOf(v) >= 0 ? v : DEFAULTS[name];
+  }
+  function clampCount(n) {
+    if (!isFinite(n)) n = DEFAULTS.count;
+    return Math.max(15, Math.min(100, Math.round(n)));
+  }
+
+  var MAX_BUTTERFLIES = 150;
+
+  /* ══════════════════════════════════════════════
+     캔버스 · 배경
+     ══════════════════════════════════════════════ */
+  var canvas = document.getElementById('scene');
+  var ctx = canvas.getContext('2d', { alpha: false });
+  var W = 0, H = 0, DPR = 1, sizeScale = 1;
+
+  var bgCanvas = document.createElement('canvas');
+  var bgCtx = bgCanvas.getContext('2d');
+
+  function isLight() { return S.bg === 'wall'; }
+
+  // 결정론적 난수 (별자리 배치가 리사이즈마다 흔들리지 않도록)
+  function seeded(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function paintBackground() {
+    var w = Math.max(1, Math.round(W)), h = Math.max(1, Math.round(H));
+    bgCanvas.width = Math.round(w * DPR);
+    bgCanvas.height = Math.round(h * DPR);
+    bgCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    bgCtx.clearRect(0, 0, w, h);
+
+    var g;
+    if (S.bg === 'black') {
+      g = bgCtx.createRadialGradient(w * 0.5, h * 0.52, 0, w * 0.5, h * 0.52, Math.max(w, h) * 0.78);
+      g.addColorStop(0, '#0a1020');
+      g.addColorStop(0.5, '#05080f');
+      g.addColorStop(1, '#000000');
+      bgCtx.fillStyle = g;
+      bgCtx.fillRect(0, 0, w, h);
+
+    } else if (S.bg === 'night') {
+      g = bgCtx.createLinearGradient(0, 0, w * 0.35, h);
+      g.addColorStop(0, '#081228');
+      g.addColorStop(0.42, '#0a1533');
+      g.addColorStop(0.72, '#070d1e');
+      g.addColorStop(1, '#030510');
+      bgCtx.fillStyle = g;
+      bgCtx.fillRect(0, 0, w, h);
+
+      // 은하수 띠
+      var band = bgCtx.createLinearGradient(0, h * 0.05, w, h * 0.85);
+      band.addColorStop(0, 'rgba(60,90,180,0)');
+      band.addColorStop(0.45, 'rgba(80,110,200,0.12)');
+      band.addColorStop(0.62, 'rgba(120,120,210,0.10)');
+      band.addColorStop(1, 'rgba(40,60,140,0)');
+      bgCtx.fillStyle = band;
+      bgCtx.fillRect(0, 0, w, h);
+
+      // 달
+      var mx = w * 0.79, my = h * 0.15, mr = Math.min(w, h) * 0.055;
+      var halo = bgCtx.createRadialGradient(mx, my, 0, mx, my, mr * 8);
+      halo.addColorStop(0, 'rgba(190,215,255,0.30)');
+      halo.addColorStop(0.22, 'rgba(150,185,255,0.12)');
+      halo.addColorStop(1, 'rgba(90,130,220,0)');
+      bgCtx.fillStyle = halo;
+      bgCtx.fillRect(mx - mr * 8, my - mr * 8, mr * 16, mr * 16);
+      var disk = bgCtx.createRadialGradient(mx - mr * 0.3, my - mr * 0.35, mr * 0.1, mx, my, mr);
+      disk.addColorStop(0, 'rgba(255,255,250,0.95)');
+      disk.addColorStop(0.75, 'rgba(225,236,255,0.8)');
+      disk.addColorStop(1, 'rgba(200,220,255,0.55)');
+      bgCtx.fillStyle = disk;
+      bgCtx.beginPath();
+      bgCtx.arc(mx, my, mr, 0, Math.PI * 2);
+      bgCtx.fill();
+
+      // 별
+      var rnd = seeded(20261209);
+      var starCount = Math.round((w * h) / 5200);
+      starCount = Math.max(60, Math.min(320, starCount));
+      for (var i = 0; i < starCount; i++) {
+        var sx = rnd() * w;
+        var sy = rnd() * h;
+        var r = 0.35 + rnd() * 1.15;
+        var a = 0.18 + rnd() * 0.68;
+        var warm = rnd() > 0.82;
+        bgCtx.fillStyle = warm
+          ? 'rgba(255,238,214,' + a.toFixed(3) + ')'
+          : 'rgba(214,232,255,' + a.toFixed(3) + ')';
+        bgCtx.beginPath();
+        bgCtx.arc(sx, sy, r, 0, Math.PI * 2);
+        bgCtx.fill();
+        if (r > 1.25) {
+          bgCtx.globalAlpha = a * 0.5;
+          bgCtx.fillRect(sx - r * 3, sy - 0.35, r * 6, 0.7);
+          bgCtx.fillRect(sx - 0.35, sy - r * 3, 0.7, r * 6);
+          bgCtx.globalAlpha = 1;
+        }
+      }
+
+      // 아래쪽 어둠
+      g = bgCtx.createLinearGradient(0, h * 0.6, 0, h);
+      g.addColorStop(0, 'rgba(2,4,10,0)');
+      g.addColorStop(1, 'rgba(1,2,6,0.85)');
+      bgCtx.fillStyle = g;
+      bgCtx.fillRect(0, h * 0.6, w, h * 0.4);
+
+    } else { // wall
+      g = bgCtx.createLinearGradient(w * 0.1, 0, w * 0.9, h);
+      g.addColorStop(0, '#fbf3e8');
+      g.addColorStop(0.45, '#f4e7d6');
+      g.addColorStop(1, '#ead7c0');
+      bgCtx.fillStyle = g;
+      bgCtx.fillRect(0, 0, w, h);
+
+      // 벽에 번지는 빛
+      var l1 = bgCtx.createRadialGradient(w * 0.24, h * 0.22, 0, w * 0.24, h * 0.22, Math.max(w, h) * 0.52);
+      l1.addColorStop(0, 'rgba(255,246,229,0.85)');
+      l1.addColorStop(1, 'rgba(255,246,229,0)');
+      bgCtx.fillStyle = l1;
+      bgCtx.fillRect(0, 0, w, h);
+
+      var l2 = bgCtx.createRadialGradient(w * 0.86, h * 0.72, 0, w * 0.86, h * 0.72, Math.max(w, h) * 0.5);
+      l2.addColorStop(0, 'rgba(246,203,168,0.32)');
+      l2.addColorStop(1, 'rgba(246,203,168,0)');
+      bgCtx.fillStyle = l2;
+      bgCtx.fillRect(0, 0, w, h);
+
+      // 벽 질감 (아주 옅은 얼룩)
+      var rnd2 = seeded(77777);
+      for (var k = 0; k < 26; k++) {
+        var bx = rnd2() * w, by = rnd2() * h, br = 60 + rnd2() * 220;
+        var blob = bgCtx.createRadialGradient(bx, by, 0, bx, by, br);
+        blob.addColorStop(0, 'rgba(214,186,156,' + (0.05 + rnd2() * 0.05).toFixed(3) + ')');
+        blob.addColorStop(1, 'rgba(214,186,156,0)');
+        bgCtx.fillStyle = blob;
+        bgCtx.fillRect(bx - br, by - br, br * 2, br * 2);
+      }
+
+      // 비네트
+      var vg = bgCtx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.3, w * 0.5, h * 0.45, Math.max(w, h) * 0.78);
+      vg.addColorStop(0, 'rgba(120,88,54,0)');
+      vg.addColorStop(1, 'rgba(120,88,54,0.22)');
+      bgCtx.fillStyle = vg;
+      bgCtx.fillRect(0, 0, w, h);
+    }
+  }
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    // 큰 화면(프로젝터·PC)에서는 나비도 함께 커지도록
+    sizeScale = Math.min(1.95, Math.max(0.85, Math.sqrt(W * H) / 620));
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    paintBackground();
+    // 첫 프레임은 배경으로 가득 채운다
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(bgCanvas, 0, 0, W, H);
+    clampAll();
+  }
+
+  /* ══════════════════════════════════════════════
+     색 · 글로우 스프라이트
+     ══════════════════════════════════════════════ */
+  var PASTEL_HUES = [196, 268, 312, 338, 44];
+
+  function hueOf(b) {
+    if (S.theme === 'rainbow') return (b.hueSeed * 360 + now * 0.0055) % 360;
+    if (S.theme === 'cyan') return 183 + b.hueSeed * 17;
+    if (S.theme === 'gold') return 33 + b.hueSeed * 17;
+    return PASTEL_HUES[b.colorIdx % PASTEL_HUES.length] + (b.hueSeed - 0.5) * 12;
+  }
+  function satOf() {
+    if (S.theme === 'pastel') return 88;
+    return 96;
+  }
+  function lightOf(b) {
+    var base;
+    if (S.theme === 'pastel') base = 72;
+    else if (S.theme === 'gold') base = 58;
+    else base = 60;
+    base += (b.lightSeed - 0.5) * 8;
+    if (isLight()) base -= 12;
+    return base;
+  }
+
+  var shadowCache = null;
+  function shadowSprite() {
+    if (shadowCache) return shadowCache;
+    var size = 128;
+    var c = document.createElement('canvas');
+    c.width = c.height = size;
+    var g = c.getContext('2d');
+    var grd = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grd.addColorStop(0, 'rgba(94,62,32,0.6)');
+    grd.addColorStop(0.45, 'rgba(94,62,32,0.24)');
+    grd.addColorStop(1, 'rgba(94,62,32,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, size, size);
+    shadowCache = c;
+    return c;
+  }
+
+  var glowCache = new Map();
+  function glowSprite(hue, sat, light) {
+    var key = (Math.round(hue / 8) * 8 % 360) + '|' + sat + '|' + Math.round(light / 4) * 4;
+    var c = glowCache.get(key);
+    if (c) return c;
+    if (glowCache.size > 420) glowCache.clear();
+    var size = 128;
+    c = document.createElement('canvas');
+    c.width = c.height = size;
+    var g = c.getContext('2d');
+    var grd = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grd.addColorStop(0, 'hsla(' + (Math.round(hue / 8) * 8 % 360) + ',100%,84%,0.95)');
+    grd.addColorStop(0.22, 'hsla(' + hue + ',' + sat + '%,' + Math.min(88, light + 12) + '%,0.42)');
+    grd.addColorStop(0.55, 'hsla(' + hue + ',' + sat + '%,' + light + '%,0.12)');
+    grd.addColorStop(1, 'hsla(' + hue + ',' + sat + '%,' + light + '%,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, size, size);
+    glowCache.set(key, c);
+    return c;
+  }
+
+  /* ══════════════════════════════════════════════
+     나비
+     ══════════════════════════════════════════════ */
+  var butterflies = [];
+  var particles = [];
+  var rings = [];
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function Butterfly(x, y, opts) {
+    opts = opts || {};
+    this.x = x;
+    this.y = y;
+    var a = opts.angle !== undefined ? opts.angle : rand(0, Math.PI * 2);
+    var sp = opts.speed !== undefined ? opts.speed : rand(18, 52);
+    this.vx = Math.cos(a) * sp;
+    this.vy = Math.sin(a) * sp;
+    this.size = opts.size !== undefined ? opts.size : rand(7.5, 16);
+    this.hueSeed = Math.random();
+    this.lightSeed = Math.random();
+    this.colorIdx = Math.floor(Math.random() * 5);
+    this.seed = rand(0, 1000);
+    this.phase = rand(0, Math.PI * 2);
+    this.flap = rand(5.2, 9.4);
+    this.angle = a + Math.PI / 2;
+    this.orbitDir = Math.random() < 0.5 ? -1 : 1;
+    this.orbitR = rand(26, 92);
+    this.orbitTheta = rand(0, Math.PI * 2);
+    this.wanderPhase = rand(0, Math.PI * 2);
+    this.spawnT = 0;
+    this.wingTilt = 0;
+  }
+
+  var now = 0;
+
+  function spawnRandom(edge) {
+    var x, y;
+    if (edge) {
+      var side = Math.floor(Math.random() * 4);
+      if (side === 0) { x = rand(-30, W + 30); y = -20; }
+      else if (side === 1) { x = rand(-30, W + 30); y = H + 20; }
+      else if (side === 2) { x = -20; y = rand(0, H); }
+      else { x = W + 20; y = rand(0, H); }
+    } else {
+      x = rand(W * 0.08, W * 0.92);
+      y = rand(H * 0.08, H * 0.9);
+    }
+    var b = new Butterfly(x, y);
+    b.spawnT = edge ? 0 : 1;
+    return b;
+  }
+
+  function syncCount(first) {
+    var target = S.count;
+    while (butterflies.length < target) {
+      var nb = spawnRandom(!first);
+      if (first) nb.spawnT = 1;
+      butterflies.push(nb);
+    }
+    while (butterflies.length > target) butterflies.pop();
+    // 화면 밖으로 나간 개체 정리
+    clampAll();
+  }
+
+  function clampAll() {
+    for (var i = 0; i < butterflies.length; i++) {
+      var b = butterflies[i];
+      b.x = Math.max(-100, Math.min(W + 100, b.x));
+      b.y = Math.max(-100, Math.min(H + 100, b.y));
+    }
+  }
+
+  function makeParticle(x, y, vx, vy, life, size, hue, sat, light) {
+    if (particles.length > 700) return;
+    particles.push({
+      x: x, y: y, vx: vx, vy: vy,
+      life: life, maxLife: life, size: size,
+      hue: hue, sat: sat, light: light
+    });
+  }
+
+  function addRing(x, y, hue, sat, light, r0, r1, life) {
+    rings.push({ x: x, y: y, r0: r0, r1: r1, life: life, maxLife: life, hue: hue, sat: sat, light: light });
+  }
+
+  /* ── 인터랙션 ── */
+  var pointers = new Map();
+
+  function burst(x, y, power) {
+    power = power || 1;
+    var R = 360;
+    for (var i = 0; i < butterflies.length; i++) {
+      var b = butterflies[i];
+      var dx = b.x - x, dy = b.y - y;
+      var d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (d < R) {
+        var f = (1 - d / R);
+        var kick = (150 + 420 * f) * power / Math.max(9, b.size) * 14;
+        b.vx += (dx / d) * kick + rand(-30, 30);
+        b.vy += (dy / d) * kick + rand(-30, 30) - 30;
+        b.flap = rand(9, 14);
+        b.wingTilt = rand(-0.5, 0.5);
+      }
+    }
+    var hue = hueOf({ hueSeed: 0.5, colorIdx: 0, lightSeed: 0.5 });
+    for (var k = 0; k < 34; k++) {
+      var a = rand(0, Math.PI * 2);
+      var sp = rand(40, 300) * power;
+      makeParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+        rand(0.5, 1.5), rand(1, 2.6), hue + rand(-16, 16), 100, isLight() ? 55 : 74);
+    }
+    addRing(x, y, hue, 100, isLight() ? 55 : 72, 6, 190 * power, 0.85);
+  }
+
+  function pushAway(x, y, power) {
+    var R = 220;
+    for (var i = 0; i < butterflies.length; i++) {
+      var b = butterflies[i];
+      var dx = b.x - x, dy = b.y - y;
+      var d = Math.sqrt(dx * dx + dy * dy) || 1;
+      if (d < R) {
+        var f = (1 - d / R);
+        b.vx += (dx / d) * 260 * f * power;
+        b.vy += (dy / d) * 260 * f * power - 20 * f;
+        if (Math.random() < 0.12) {
+          makeParticle(b.x, b.y, rand(-20, 20), rand(-30, 0), rand(0.3, 0.8), rand(1, 2),
+            200, 100, isLight() ? 55 : 76);
+        }
+      }
+    }
+  }
+
+  function summon(x, y) {
+    var n = butterflies.length >= MAX_BUTTERFLIES ? 0 : (Math.random() < 0.45 ? 2 : 1);
+    for (var i = 0; i < n; i++) {
+      var b = new Butterfly(x + rand(-16, 16), y + rand(-16, 16), {
+        size: rand(7.5, 15),
+        angle: rand(-Math.PI, Math.PI),
+        speed: rand(30, 90)
+      });
+      b.spawnT = 0;
+      butterflies.push(b);
+    }
+    var hue = hueOf({ hueSeed: Math.random(), colorIdx: Math.floor(Math.random() * 5), lightSeed: 0.5 });
+    for (var k = 0; k < 22; k++) {
+      var a = rand(0, Math.PI * 2);
+      var sp = rand(20, 170);
+      makeParticle(x, y, Math.cos(a) * sp, Math.sin(a) * sp,
+        rand(0.6, 1.6), rand(1, 2.4), hue + rand(-18, 18), 100, isLight() ? 55 : 76);
+    }
+    addRing(x, y, hue, 100, isLight() ? 55 : 74, 2, 120, 1.1);
+  }
+
+  /* ══════════════════════════════════════════════
+     카메라 · 손 움직임 추적
+     ══════════════════════════════════════════════ */
+  var MOT = {
+    on: false, starting: false, ready: false, preview: true,
+    facing: 'user', mirror: true, deviceCount: 0, gen: 0,
+    video: null, stream: null, cv: null, cctx: null,
+    gw: 20, gh: 15, cw: 160, ch: 120,
+    prev: null, cells: null, seen: null, stack: null, colOf: null, rowOf: null,
+    noise: 2.4, lastTick: 0, tickHz: 30, lastSummon: -9,
+    targets: [], maxTargets: 3, hot: false
+  };
+  var bannerAction = null;
+
+  function motionInit() {
+    MOT.video = document.getElementById('camVideo');
+    MOT.cv = document.createElement('canvas');
+    MOT.cv.width = MOT.cw;
+    MOT.cv.height = MOT.ch;
+    MOT.cctx = MOT.cv.getContext('2d', { willReadFrequently: true });
+    var n = MOT.gw * MOT.gh, x, y;
+    MOT.cells = new Float32Array(n);
+    MOT.seen = new Uint8Array(n);
+    MOT.stack = new Int16Array(n);
+    MOT.colOf = new Uint8Array(MOT.cw);
+    MOT.rowOf = new Uint8Array(MOT.ch);
+    for (x = 0; x < MOT.cw; x++) MOT.colOf[x] = Math.min(MOT.gw - 1, (x * MOT.gw / MOT.cw) | 0);
+    for (y = 0; y < MOT.ch; y++) MOT.rowOf[y] = Math.min(MOT.gh - 1, (y * MOT.gh / MOT.ch) | 0);
+    MOT.preview = lsGet('butterflyCamera.preview', '1') !== '0';
+    document.body.classList.toggle('cam-pip-off', !MOT.preview);
+  }
+
+  function motionTick(ts) {
+    if (!MOT.on || !MOT.ready) return;
+    if (MOT.lastTick && ts - MOT.lastTick < 1000 / MOT.tickHz) return;
+    var dtS = MOT.lastTick ? Math.min(0.25, Math.max(0.012, (ts - MOT.lastTick) / 1000)) : 0.033;
+    MOT.lastTick = ts;
+    try { motionSample(ts, dtS); } catch (e) { /* 한 프레임 실패는 무시하고 다음 프레임으로 */ }
+  }
+
+  function motionSample(ts, dtS) {
+    var v = MOT.video;
+    if (!v || v.readyState < 2 || !v.videoWidth) return;
+    var cw = MOT.cw, ch = MOT.ch;
+    var vw = v.videoWidth, vh = v.videoHeight;
+    var tAR = cw / ch, sAR = vw / vh, sx, sy, sw, sh;
+    // 영상비를 유지하며 가득 채워(cover) 축소 — 화면 전체가 손의 무대가 된다
+    if (sAR > tAR) { sh = vh; sw = vh * tAR; sx = (vw - sw) / 2; sy = 0; }
+    else { sw = vw; sh = vw / tAR; sx = 0; sy = (vh - sh) / 2; }
+    try { MOT.cctx.drawImage(v, sx, sy, sw, sh, 0, 0, cw, ch); } catch (e) { return; }
+    var img;
+    try { img = MOT.cctx.getImageData(0, 0, cw, ch); } catch (e2) { return; }
+    var data = img.data;
+
+    if (!MOT.prev) {
+      MOT.prev = new Uint8ClampedArray(data.length);
+      MOT.prev.set(data);
+      return;
+    }
+    var prev = MOT.prev;
+    var gw = MOT.gw, gh = MOT.gh, cells = MOT.cells, n = cells.length;
+    var colOf = MOT.colOf, rowOf = MOT.rowOf;
+    cells.fill(0);
+    for (var y = 0; y < ch; y++) {
+      var base = rowOf[y] * gw;
+      for (var x = 0; x < cw; x++) {
+        var i = (y * cw + x) << 2;
+        var dr = data[i] - prev[i]; if (dr < 0) dr = -dr;
+        var dg = data[i + 1] - prev[i + 1]; if (dg < 0) dg = -dg;
+        var db = data[i + 2] - prev[i + 2]; if (db < 0) db = -db;
+        var df = dr + dg + db;
+        if (df > 4) cells[base + colOf[x]] += df;
+      }
+    }
+    prev.set(data);
+    var perCell = (cw / gw) * (ch / gh);
+    for (var z = 0; z < n; z++) cells[z] /= perCell;
+
+    // 빛·노이즈 바닥을 셀 값의 하위 35% 지점으로 계속 다시 맞춘다
+    var sc = new Float32Array(cells);
+    sc.sort();
+    var floorV = sc[(n * 0.35) | 0];
+    MOT.noise += (floorV - MOT.noise) * 0.09;
+    var th = Math.max(2.2, Math.min(28, MOT.noise * 1.75 + 2.2));
+    // 어두운 방·센서 노이즈가 많아도 손은 잡히도록 임계값을 부드럽게 잡는다
+
+    // 움직이는 셀을 덩어리(연결 요소)로 묶어 중심을 잡는다
+    var seen = MOT.seen, stack = MOT.stack;
+    seen.fill(0);
+    var cand = [];
+    for (var s0 = 0; s0 < n; s0++) {
+      if (seen[s0] || cells[s0] <= th) continue;
+      var sp = 0;
+      stack[sp++] = s0; seen[s0] = 1;
+      var area = 0, wsum = 0, cxw = 0, cyw = 0, excess = 0;
+      while (sp > 0) {
+        var idx = stack[--sp];
+        var val = cells[idx];
+        var cc = idx % gw, rr = (idx / gw) | 0;
+        area++; wsum += val; cxw += cc * val; cyw += rr * val; excess += val - th;
+        for (var oy = -1; oy <= 1; oy++) {
+          for (var ox = -1; ox <= 1; ox++) {
+            if (!oy && !ox) continue;
+            var ncc = cc + ox, nrr = rr + oy;
+            if (ncc < 0 || ncc >= gw || nrr < 0 || nrr >= gh) continue;
+            var ni = nrr * gw + ncc;
+            if (seen[ni] || cells[ni] <= th) continue;
+            seen[ni] = 1;
+            if (sp < n) stack[sp++] = ni;
+          }
+        }
+      }
+      if (excess < th * 1.3) continue;
+      if (area > n * 0.6) continue;   // 화면 전체가 밝아지는 노출 변화는 손으로 보지 않는다
+      var strength = excess / area / (th * 2.1);
+      strength = Math.max(0.12, Math.min(1, strength)) * Math.min(1, 0.62 + area * 0.16);
+      cand.push({ cx: cxw / wsum, cy: cyw / wsum, strength: strength, energy: excess, area: area });
+    }
+
+    cand.sort(function (a, b) { return b.energy - a.energy; });
+    MOT.maxTargets = W >= 900 ? 4 : 3;
+    if (cand.length > MOT.maxTargets) cand.length = MOT.maxTargets;
+
+    var tgs = MOT.targets, used = [];
+    for (var k = 0; k < cand.length; k++) {
+      var c2 = cand[k];
+      var nx = (c2.cx + 0.5) / gw;
+      if (MOT.mirror) nx = 1 - nx;          // 전면 카메라는 거울처럼 좌우를 맞춘다
+      var ny = (c2.cy + 0.5) / gh;
+      var px2 = (0.015 + nx * 0.97) * W;
+      var py2 = (0.015 + ny * 0.97) * H;
+      var best = -1, bestD = 1e9, m, ddx, ddy, dd;
+      for (m = 0; m < tgs.length; m++) {
+        if (used[m]) continue;
+        ddx = tgs[m].x - px2; ddy = tgs[m].y - py2;
+        dd = Math.sqrt(ddx * ddx + ddy * ddy);
+        if (dd < bestD) { bestD = dd; best = m; }
+      }
+      var maxJump = Math.max(260, Math.sqrt(W * W + H * H) * 0.45);
+      if (best >= 0 && bestD < maxJump) {
+        var tg = tgs[best];
+        used[best] = 1;
+        var px3 = tg.x + (px2 - tg.x) * 0.42;   // EMA 스무딩
+        var py3 = tg.y + (py2 - tg.y) * 0.42;
+        tg.vx += ((px3 - tg.x) / dtS - tg.vx) * 0.5;
+        tg.vy += ((py3 - tg.y) / dtS - tg.vy) * 0.5;
+        tg.x = px3; tg.y = py3;
+        tg.strength += (c2.strength - tg.strength) * 0.45;
+        tg.seen = ts;
+        tg.energy = c2.energy;
+      } else {
+        tgs.push({ x: px2, y: py2, vx: 0, vy: 0, strength: c2.strength * 0.5, seen: ts, energy: c2.energy });
+      }
+    }
+    // 멈춘 손은 서서히 잦아들며 사라진다
+    for (var q = tgs.length - 1; q >= 0; q--) {
+      var tq = tgs[q];
+      if (ts - tq.seen < 45) continue;
+      tq.strength *= Math.pow(0.1, dtS);
+      tq.x += tq.vx * dtS * 0.3;
+      tq.y += tq.vy * dtS * 0.3;
+      if (tq.strength < 0.05) tgs.splice(q, 1);
+    }
+
+    // 모드별 카메라 반응
+    if (S.mode === 'summon') {
+      for (var u = 0; u < tgs.length; u++) {
+        if (tgs[u].strength > 0.42 && ts - MOT.lastSummon > 480) {
+          MOT.lastSummon = ts;
+          summon(tgs[u].x, tgs[u].y);
+          break;
+        }
+      }
+    } else if (S.mode === 'scatter') {
+      var hbase = hueOf({ hueSeed: 0.42, colorIdx: 2, lightSeed: 0.5 });
+      for (var u2 = 0; u2 < tgs.length; u2++) {
+        if (tgs[u2].strength > 0.3 && Math.random() < 0.45) {
+          for (var pk = 0; pk < 3; pk++) {
+            makeParticle(tgs[u2].x + rand(-16, 16), tgs[u2].y + rand(-16, 16),
+              rand(-80, 80), rand(-80, 20), rand(0.3, 0.85), rand(1, 2.2),
+              hbase + rand(-14, 14), 100, isLight() ? 56 : 78);
+          }
+        }
+      }
+    }
+
+    var hot = tgs.length > 0 && tgs[0].strength > 0.16;
+    if (hot !== MOT.hot) {
+      MOT.hot = hot;
+      document.body.classList.toggle('cam-hot', hot);
+    }
+  }
+
+  /* ── 카메라 켜기 / 끄기 / 전환 ── */
+  function camSupported() {
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  }
+
+  function cameraToggle() {
+    if (MOT.on || MOT.starting) cameraStop();
+    else cameraStart();
+  }
+
+  function cameraStart() {
+    if (!camSupported()) {
+      showBanner('이 브라우저에서는 카메라를 열 수 없어요',
+        '주소가 https:// 로 시작하는지 확인해 주세요. 내려받은 파일을 file:// 로 열었다면 사파리·파이어폭스는 카메라를 막으므로, 크롬에서 열거나 GitHub Pages 같은 https 주소로 열어 주세요.',
+        null, null, 'warn');
+      return;
+    }
+    if (MOT.starting) return;
+    MOT.starting = true;
+    var gen = ++MOT.gen;
+    camSyncUI();
+    var want = MOT.facing === 'environment' ? { ideal: 'environment' } : { ideal: 'user' };
+    var primary = {
+      audio: false,
+      video: { facingMode: want, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } }
+    };
+    function ask(c) { return navigator.mediaDevices.getUserMedia(c); }
+    ask(primary)
+      .catch(function (err) {
+        if (err && (err.name === 'OverconstrainedError' || err.name === 'TypeError')) {
+          return ask({ audio: false, video: true });
+        }
+        throw err;
+      })
+      .then(function (stream) {
+        if (gen !== MOT.gen) {
+          stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+          return;
+        }
+        onStream(stream);
+      })
+      .catch(function (err) {
+        if (gen !== MOT.gen) return;
+        MOT.starting = false;
+        MOT.on = false;
+        camSyncUI();
+        camError(err);
+      });
+  }
+
+  function onStream(stream) {
+    var v = MOT.video;
+    MOT.stream = stream;
+    MOT.starting = false;
+    MOT.on = true;
+    MOT.ready = false;
+    MOT.lastTick = 0;
+    MOT.prev = null;
+    MOT.targets.length = 0;
+    if (v) {
+      v.muted = true;
+      v.setAttribute('playsinline', '');
+      v.srcObject = stream;
+      var pp = v.play();
+      if (pp && pp.catch) pp.catch(function () {});
+    }
+    var track = stream.getVideoTracks()[0];
+    var st = (track && track.getSettings) ? track.getSettings() : {};
+    if (st.facingMode === 'environment') MOT.facing = 'environment';
+    else if (st.facingMode === 'user') MOT.facing = 'user';
+    MOT.mirror = MOT.facing !== 'environment';
+    camSyncUI();
+    hideBanner();
+    listDevices();
+    waitReady(0);
+  }
+
+  function listDevices() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+    navigator.mediaDevices.enumerateDevices().then(function (list) {
+      var n = 0;
+      for (var i = 0; i < list.length; i++) if (list[i].kind === 'videoinput') n++;
+      MOT.deviceCount = n;
+      camSyncUI();
+    }).catch(function () {});
+  }
+
+  function waitReady(tries) {
+    if (!MOT.on) return;
+    var v = MOT.video;
+    if (v && v.readyState >= 2 && v.videoWidth > 0) {
+      MOT.ready = true;
+      MOT.prev = null;
+      camSyncUI();
+      var first = lsGet('butterflyCamera.seen', '0') !== '1';
+      if (first) {
+        lsSet('butterflyCamera.seen', '1');
+        showHint('카메라가 켜졌어요. 손을 크게 움직여 보세요 — 영상은 이 기기 안에서만 쓰고 어디로도 보내지 않아요', 6500);
+      } else {
+        showHintCam();
+      }
+      return;
+    }
+    if (tries > 70) {
+      showBanner('카메라 영상이 오지 않아요',
+        '다른 앱이 카메라를 쓰고 있으면 그 앱을 닫은 뒤 다시 시도해 주세요.',
+        '다시 시도', function () { cameraStop(true); cameraStart(); }, 'warn');
+      return;
+    }
+    setTimeout(function () { waitReady(tries + 1); }, 90);
+  }
+
+  function cameraStop(quiet) {
+    MOT.gen++;
+    MOT.starting = false;
+    if (MOT.stream) {
+      var trs = MOT.stream.getTracks();
+      for (var i = 0; i < trs.length; i++) { try { trs[i].stop(); } catch (e) {} }
+      MOT.stream = null;
+    }
+    if (MOT.video) {
+      try { MOT.video.pause(); } catch (e2) {}
+      try { MOT.video.srcObject = null; } catch (e3) {}
+    }
+    MOT.on = false;
+    MOT.ready = false;
+    MOT.lastTick = 0;
+    MOT.prev = null;
+    MOT.targets.length = 0;
+    MOT.hot = false;
+    document.body.classList.remove('cam-hot');
+    camSyncUI();
+    if (!quiet) {
+      hideBanner();
+      showHint('카메라를 껐어요. 다시 켜려면 📷 카메라를 눌러 주세요', 3200);
+    }
+  }
+
+  function cameraFlip() {
+    if (!MOT.on || MOT.deviceCount === 1) return;
+    var next = MOT.facing === 'user' ? 'environment' : 'user';
+    cameraStop(true);
+    MOT.facing = next;
+    camSyncUI();
+    cameraStart();
+    showHint(next === 'environment'
+      ? '후면 카메라로 바꿨어요 — 손의 움직임이 그대로 화면에 비칩니다'
+      : '전면 카메라로 바꿨어요 — 거울처럼 좌우가 맞춰집니다', 3200);
+  }
+
+  function setPreview(onv) {
+    MOT.preview = !!onv;
+    document.body.classList.toggle('cam-pip-off', !MOT.preview);
+    lsSet('butterflyCamera.preview', MOT.preview ? '1' : '0');
+    camSyncUI();
+  }
+
+  function camError(err) {
+    var name = (err && err.name) || '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      showBanner('카메라 사용을 허용해 주세요',
+        '브라우저가 카메라를 막았어요. 주소창 옆의 자물쇠·카메라 아이콘에서 카메라를 "허용"으로 바꾼 뒤 다시 시도해 주세요. 아이폰·아이패드는 설정 › Safari › 카메라에서도 허용해야 합니다.',
+        '다시 시도', function () { cameraStart(); }, 'warn');
+    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') {
+      showBanner('카메라를 찾지 못했어요',
+        '이 기기에 쓸 수 있는 카메라가 없거나 꺼져 있어요. USB 카메라를 연결하거나 카메라가 있는 기기에서 열어 주세요.',
+        '다시 시도', function () { cameraStart(); });
+    } else if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+      showBanner('카메라를 열 수 없어요',
+        '다른 앱(화상회의·카메라 앱)이 카메라를 쓰고 있는지 확인하고, 그 앱을 닫은 뒤 다시 시도해 주세요.',
+        '다시 시도', function () { cameraStart(); });
+    } else if (name === 'SecurityError') {
+      showBanner('HTTPS에서만 카메라를 열 수 있어요',
+        'file:// 로 연 화면은 브라우저가 카메라를 막습니다. GitHub Pages 같은 https 주소로 열거나 localhost에서 열어 주세요.',
+        null, null, 'warn');
+    } else if (name === 'NotSupportedError') {
+      showBanner('이 브라우저에서는 카메라를 열 수 없어요',
+        '카카오톡·인스타그램 같은 앱 안에서 열린 화면은 카메라가 막혀요. 크롬이나 사파리로 열어 주세요. 컴퓨터라면 크롬 최신 버전을 써 주세요.',
+        null, null, 'warn');
+    } else if (!window.isSecureContext) {
+      showBanner('보안 연결이 아니어서 카메라를 열 수 없어요',
+        '주소가 https:// 인지 확인해 주세요. 파일로 연 경우 크롬에서는 열리지만 사파리는 https 주소가 필요합니다.',
+        null, null, 'warn');
+    } else {
+      showBanner('카메라를 켜지 못했어요',
+        '잠시 뒤 다시 시도해 주세요. 계속 안 되면 브라우저를 새로 열거나 다른 브라우저(크롬·사파리 최신판)에서 열어 보세요.',
+        '다시 시도', function () { cameraStart(); });
+    }
+  }
+
+  function showBanner(title, text, actionLabel, action, tone) {
+    var el = document.getElementById('banner');
+    if (!el) return;
+    var t = document.getElementById('bannerTitle');
+    var x = document.getElementById('bannerText');
+    var act = document.getElementById('bannerAction');
+    if (t) t.textContent = title;
+    if (x) x.textContent = text;
+    bannerAction = typeof action === 'function' ? action : null;
+    if (act) {
+      act.hidden = !bannerAction;
+      act.textContent = actionLabel || '다시 시도';
+    }
+    el.classList.toggle('warn', tone === 'warn');
+    el.classList.add('show');
+    document.body.classList.add('banner-on');
+  }
+
+  function hideBanner() {
+    var el = document.getElementById('banner');
+    if (el) el.classList.remove('show');
+    document.body.classList.remove('banner-on');
+  }
+
+  function camSyncUI() {
+    var on = !!MOT.on;
+    var btn = document.getElementById('camToggle');
+    if (btn) {
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.setAttribute('aria-label', on ? '카메라 끄기' : '카메라 켜기');
+      btn.title = on ? '카메라 끄기' : '카메라 켜기';
+    }
+    var flip = document.getElementById('camFlip');
+    if (flip) {
+      flip.disabled = !on || MOT.deviceCount === 1;
+      flip.title = MOT.deviceCount === 1 ? '이 기기에는 카메라가 하나뿐이에요' : '전면·후면 카메라 바꾸기';
+    }
+    var pv = document.getElementById('camPreview');
+    if (pv) pv.setAttribute('aria-pressed', MOT.preview ? 'true' : 'false');
+    var badge = document.getElementById('camBadgeText');
+    if (badge) badge.textContent = !on ? '카메라 꺼짐' : (MOT.ready ? '손 추적' : '준비 중');
+    var pip = document.getElementById('camPip');
+    if (pip) pip.setAttribute('aria-hidden', (on && MOT.preview) ? 'false' : 'true');
+    document.body.classList.toggle('cam-on', on);
+    document.body.classList.toggle('cam-live', on && MOT.ready);
+    document.body.classList.toggle('cam-front', MOT.mirror);
+    if (!on) {
+      MOT.hot = false;
+      document.body.classList.remove('cam-hot');
+    }
+  }
+
+  /* ══════════════════════════════════════════════
+     업데이트
+     ══════════════════════════════════════════════ */
+  function update(dt, t) {
+    var i, j, b, p;
+
+    // 분리(겹침 방지)
+    var n = butterflies.length;
+    for (i = 0; i < n; i++) {
+      var a = butterflies[i];
+      for (j = i + 1; j < n; j++) {
+        var c = butterflies[j];
+        var dx = c.x - a.x, dy = c.y - a.y;
+        var minD = (a.size + c.size) * sizeScale * 1.15;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < minD * minD && d2 > 0.001) {
+          var d = Math.sqrt(d2);
+          var push = (1 - d / minD) * 260 * dt;
+          var ux = dx / d, uy = dy / d;
+          a.vx -= ux * push; a.vy -= uy * push;
+          c.vx += ux * push; c.vy += uy * push;
+        }
+      }
+    }
+
+    var plist = [];
+    pointers.forEach(function (v) { plist.push(v); });
+    // 카메라로 잡은 손의 움직임도 같은 손길로 취급한다
+    if (MOT.on && MOT.ready && MOT.targets.length) {
+      for (var mt = 0; mt < MOT.targets.length; mt++) {
+        if (MOT.targets[mt].strength > 0.06) plist.push(MOT.targets[mt]);
+      }
+    }
+
+    for (i = 0; i < n; i++) {
+      b = butterflies[i];
+      var ax = 0, ay = 0;
+
+      // 나풀거리는 자연 유영
+      var w1 = Math.sin(t * 0.62 + b.seed * 0.13);
+      var w2 = Math.sin(t * 1.37 + b.seed * 0.41);
+      ax += Math.cos(b.wanderPhase + w1 * 1.5) * 118;
+      ay += Math.sin(b.wanderPhase + w2 * 1.5) * 104 - 14;
+      b.wanderPhase += (Math.random() - 0.5) * 0.9 * dt * 60 * 0.06;
+
+      // 벽 전체를 흐르는 느린 소용돌이 바람 (쌓이지 않는 흐름)
+      var kx = 0.0085, ky = 0.0062, A = 8200;
+      var ph1 = b.x * kx + t * 0.11;
+      var ph2 = b.y * ky - t * 0.083;
+      ax += A * ky * Math.sin(ph1) * Math.cos(ph2);
+      ay += -A * kx * Math.cos(ph1) * Math.sin(ph2);
+
+      // 벽을 살짝 넘어가면 반대편에서 날아옴 (모서리에 몰리지 않도록)
+      var pad = 90;
+      if (b.x < -pad) b.x = W + pad;
+      else if (b.x > W + pad) b.x = -pad;
+      if (b.y < -pad) b.y = H + pad;
+      else if (b.y > H + pad) b.y = -pad;
+
+      // 손길 따라오기
+      if (S.mode === 'gather' && plist.length) {
+        for (j = 0; j < plist.length; j++) {
+          p = plist[j];
+          var ddx = p.x - b.x, ddy = p.y - b.y;
+          var dd = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+          var R = 300;
+          if (dd < R) {
+            var wgt = (1 - dd / R) * (p.strength === undefined ? 1 : p.strength);
+            b.orbitTheta += b.orbitDir * dt * (1.1 + wgt * 2.2);
+            var rr = b.orbitR * (0.8 + 0.95 * wgt);
+            var tx = p.x + Math.cos(b.orbitTheta) * rr;
+            var ty = p.y + Math.sin(b.orbitTheta) * rr * 0.82;
+            // 화면 밖으로 끌려가지 않도록
+            tx = Math.max(18, Math.min(W - 18, tx));
+            ty = Math.max(18, Math.min(H - 18, ty));
+            ax += (tx - b.x) * 13 * wgt;
+            ay += (ty - b.y) * 13 * wgt;
+            // 가까울수록 차분하게 (맴돌기)
+            if (dd < 110) {
+              b.vx *= 0.965;
+              b.vy *= 0.965;
+              if (Math.random() < 0.02) {
+                makeParticle(b.x, b.y, rand(-8, 8), rand(-14, 2), rand(0.4, 0.9), rand(0.8, 1.8),
+                  hueOf(b), 100, isLight() ? 55 : 78);
+              }
+            }
+          }
+        }
+      }
+
+      // 흩어지기 모드에서 손가락 근처는 계속 밀어냄
+      if (S.mode === 'scatter' && plist.length) {
+        for (j = 0; j < plist.length; j++) {
+          p = plist[j];
+          var ex = b.x - p.x, ey = b.y - p.y;
+          var ed = Math.sqrt(ex * ex + ey * ey) || 1;
+          var ER = 170;
+          if (ed < ER) {
+            var ef = (1 - ed / ER) * (p.strength === undefined ? 1 : p.strength);
+            ax += (ex / ed) * 520 * ef;
+            ay += (ey / ed) * 460 * ef;
+          }
+        }
+      }
+
+      b.vx += ax * dt;
+      b.vy += ay * dt;
+
+      // 감쇠
+      var damp = Math.pow(0.06, dt * 0.9);
+      b.vx *= damp;
+      b.vy *= damp;
+
+      // 속도 제한
+      var sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+      var maxSp = 300, minSp = 16;
+      if (sp > maxSp) { b.vx = b.vx / sp * maxSp; b.vy = b.vy / sp * maxSp; }
+      else if (sp < minSp && sp > 0.01) {
+        b.vx = b.vx / sp * minSp; b.vy = b.vy / sp * minSp;
+      }
+
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+
+      // 날갯짓
+      b.flap += (7 - b.flap) * Math.min(1, dt * 0.6);
+      b.phase += b.flap * dt;
+
+      // 방향
+      if (sp > 8) {
+        var ta = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+        var da = ((ta - b.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        b.angle += da * Math.min(1, dt * 5.5);
+      }
+      b.wingTilt *= Math.pow(0.2, dt);
+
+      if (b.spawnT < 1) b.spawnT = Math.min(1, b.spawnT + dt * 1.6);
+
+      // 빛가루 꼬리
+      if (Math.random() < dt * 3.2) {
+        var back = b.angle - Math.PI / 2;
+        makeParticle(
+          b.x - Math.cos(back) * b.size * 0.6,
+          b.y - Math.sin(back) * b.size * 0.6,
+          -b.vx * 0.14 + rand(-9, 9),
+          -b.vy * 0.14 + rand(-14, 3),
+          rand(0.7, 1.9), rand(0.6, 1.7),
+          hueOf(b), 100, isLight() ? 52 : 78
+        );
+      }
+    }
+
+    // 파티클
+    for (i = particles.length - 1; i >= 0; i--) {
+      p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles[i] = particles[particles.length - 1]; particles.pop(); continue; }
+      p.vy += 8 * dt;
+      p.vx *= Math.pow(0.35, dt);
+      p.vy *= Math.pow(0.5, dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+
+    // 링
+    for (i = rings.length - 1; i >= 0; i--) {
+      rings[i].life -= dt;
+      if (rings[i].life <= 0) { rings.splice(i, 1); }
+    }
+  }
+
+  /* ══════════════════════════════════════════════
+     그리기
+     ══════════════════════════════════════════════ */
+  function wingPath(c, s, spread, dir) {
+    // 앞날개
+    c.beginPath();
+    c.moveTo(0, -0.12 * s);
+    c.bezierCurveTo(0.5 * s * spread * dir, -1.02 * s, 1.3 * s * spread * dir, -1.06 * s, 1.52 * s * spread * dir, -0.34 * s);
+    c.bezierCurveTo(1.7 * s * spread * dir, 0.06 * s, 1.0 * s * spread * dir, 0.28 * s, 0.12 * s * dir, 0.14 * s);
+    c.closePath();
+    // 뒷날개
+    c.moveTo(0, 0.02 * s);
+    c.bezierCurveTo(0.4 * s * spread * dir, 0.4 * s, 0.78 * s * spread * dir, 0.9 * s, 0.48 * s * spread * dir, 1.14 * s);
+    c.bezierCurveTo(0.28 * s * spread * dir, 1.24 * s, 0.05 * s * dir, 0.8 * s, 0, 0.32 * s);
+    c.closePath();
+  }
+
+  function drawButterfly(b) {
+    var s = b.size * sizeScale * (0.35 + 0.65 * b.spawnT);
+    if (s < 0.4) return;
+
+    var swing = Math.cos(b.phase);
+    var spread = 0.24 + 0.76 * Math.abs(swing);
+    var hue = hueOf(b);
+    var sat = satOf();
+    var light = lightOf(b);
+    var lightBg = isLight();
+
+    ctx.save();
+    ctx.translate(b.x, b.y);
+
+    // 빛무리 (따뜻한 벽에서는 벽에 떨어지는 부드러운 그림자)
+    ctx.globalCompositeOperation = 'source-over';
+    if (lightBg) {
+      var sh = shadowSprite();
+      var sr = s * 2.3;
+      ctx.globalAlpha = 0.5;
+      ctx.drawImage(sh, -sr / 2, -sr / 2 + s * 0.42, sr, sr);
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.rotate(b.angle + Math.sin(b.phase * 0.5) * 0.06 + b.wingTilt);
+
+    if (!lightBg) {
+      var glow = glowSprite(hue, sat, light);
+      var gr = s * 3.0;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.3 * (0.8 + 0.2 * Math.abs(swing));
+      ctx.drawImage(glow, -gr / 2, -gr / 2, gr, gr);
+      ctx.globalAlpha = 1;
+    }
+
+    // 날개 (좌우를 따로 그려 겹치는 부분이 밝아지도록)
+    var bodyL = lightBg ? Math.max(34, light - 2) : Math.min(68, light + 2);
+    var fillCol = 'hsla(' + hue + ',' + sat + '%,' + bodyL + '%,' + (lightBg ? 0.94 : 0.6) + ')';
+    var lineCol = 'hsla(' + hue + ',100%,' + (lightBg ? Math.max(22, light - 34) : 92) + '%,' + (lightBg ? 0.35 : 0.4) + ')';
+    ctx.lineWidth = Math.max(0.5, s * 0.045);
+
+    wingPath(ctx, s, spread, 1);
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    ctx.strokeStyle = lineCol;
+    ctx.stroke();
+
+    wingPath(ctx, s, spread, -1);
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    ctx.strokeStyle = lineCol;
+    ctx.stroke();
+
+    // 몸통 (어두운 배경에서는 빛의 심지처럼 밝게)
+    ctx.fillStyle = lightBg
+      ? 'hsla(' + hue + ',' + sat + '%,' + Math.max(24, light - 40) + '%,0.9)'
+      : 'hsla(' + hue + ',100%,88%,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0.12 * s, 0.085 * s, 0.42 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 더듬이
+    if (s > 7) {
+      ctx.strokeStyle = 'hsla(' + hue + ',100%,' + (lightBg ? 40 : 92) + '%,0.5)';
+      ctx.lineWidth = Math.max(0.4, s * 0.03);
+      ctx.beginPath();
+      ctx.moveTo(0, -0.32 * s);
+      ctx.quadraticCurveTo(-0.3 * s, -0.75 * s, -0.42 * s, -0.95 * s);
+      ctx.moveTo(0, -0.32 * s);
+      ctx.quadraticCurveTo(0.3 * s, -0.75 * s, 0.42 * s, -0.95 * s);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawMotionGlow() {
+    if (!MOT.on || !MOT.targets.length) return;
+    var lightBg = isLight();
+    ctx.globalCompositeOperation = lightBg ? 'source-over' : 'lighter';
+    for (var i = 0; i < MOT.targets.length; i++) {
+      var tg = MOT.targets[i];
+      var s = tg.strength;
+      if (s <= 0.07) continue;
+      var hue = hueOf({ hueSeed: (0.18 + i * 0.23) % 1, colorIdx: i, lightSeed: 0.5 });
+      var r = (120 + 170 * s) * sizeScale;
+      ctx.globalAlpha = (lightBg ? 0.1 : 0.19) * s;
+      ctx.drawImage(glowSprite(hue, 100, lightBg ? 52 : 68), tg.x - r, tg.y - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawParticles() {
+    var lightBg = isLight();
+    ctx.globalCompositeOperation = lightBg ? 'source-over' : 'lighter';
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      var k = p.life / p.maxLife;
+      var a = k * k * (lightBg ? 0.55 : 0.9);
+      if (a <= 0.01) continue;
+      ctx.fillStyle = 'hsla(' + p.hue + ',' + p.sat + '%,' + p.light + '%,' + a.toFixed(3) + ')';
+      var r = p.size * (0.5 + k * 0.8);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawRings() {
+    var lightBg = isLight();
+    ctx.globalCompositeOperation = lightBg ? 'source-over' : 'lighter';
+    for (var i = 0; i < rings.length; i++) {
+      var r = rings[i];
+      var k = 1 - r.life / r.maxLife;
+      var rad = r.r0 + (r.r1 - r.r0) * (1 - Math.pow(1 - k, 2.2));
+      var a = (1 - k) * (lightBg ? 0.22 : 0.34);
+      if (a <= 0.004) continue;
+      var wdt = 14 + 46 * (1 - k);
+      var inner = Math.max(0, rad - wdt);
+      var outer = rad + wdt;
+      var g2 = ctx.createRadialGradient(r.x, r.y, inner, r.x, r.y, outer);
+      g2.addColorStop(0, 'hsla(' + r.hue + ',' + r.sat + '%,' + r.light + '%,0)');
+      g2.addColorStop(0.5, 'hsla(' + r.hue + ',' + r.sat + '%,' + r.light + '%,' + a.toFixed(3) + ')');
+      g2.addColorStop(1, 'hsla(' + r.hue + ',' + r.sat + '%,' + r.light + '%,0)');
+      ctx.fillStyle = g2;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, outer, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function render() {
+    // 배경으로 서서히 페이드 (잔상 = 빛의 궤적)
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = isLight() ? 0.42 : 0.3;
+    ctx.drawImage(bgCanvas, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+
+    drawMotionGlow();
+    drawParticles();
+    drawRings();
+    for (var i = 0; i < butterflies.length; i++) drawButterfly(butterflies[i]);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ══════════════════════════════════════════════
+     루프
+     ══════════════════════════════════════════════ */
+  var last = 0;
+  function loop(ts) {
+    if (!last) last = ts;
+    var dt = Math.min(0.05, (ts - last) / 1000);
+    last = ts;
+    now = ts / 1000;
+    motionTick(ts);
+    if (dt > 0) update(dt, now);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) last = 0;
+  });
+
+  /* ══════════════════════════════════════════════
+     입력
+     ══════════════════════════════════════════════ */
+  function posOf(e) {
+    var r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top, type: e.pointerType };
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    var p = posOf(e);
+    pointers.set(e.pointerId, p);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    if (S.mode === 'scatter') burst(p.x, p.y, 1);
+    else if (S.mode === 'summon') summon(p.x, p.y);
+    hideHintSoon();
+    e.preventDefault();
+  }, { passive: false });
+
+  canvas.addEventListener('pointermove', function (e) {
+    var p = posOf(e);
+    var isMouse = e.pointerType === 'mouse';
+    var tracked = pointers.has(e.pointerId);
+    if (isMouse || tracked) {
+      pointers.set(e.pointerId, p);
+      if (S.mode === 'scatter' && (isMouse ? (e.buttons & 1) : tracked)) {
+        pushAway(p.x, p.y, 0.55);
+      }
+    }
+  }, { passive: true });
+
+  function releasePointer(e) {
+    if (e.pointerType === 'mouse') return; // 마우스는 호버로 계속 추적
+    pointers.delete(e.pointerId);
+  }
+  canvas.addEventListener('pointerup', releasePointer);
+  canvas.addEventListener('pointercancel', releasePointer);
+  canvas.addEventListener('pointerleave', function (e) {
+    if (e.pointerType === 'mouse') pointers.delete(e.pointerId);
+  });
+
+  window.addEventListener('resize', function () {
+    resize();
+  });
+  window.addEventListener('orientationchange', function () {
+    setTimeout(resize, 260);
+  });
+
+  /* ══════════════════════════════════════════════
+     UI
+     ══════════════════════════════════════════════ */
+  var elModes = document.getElementById('modes');
+  var elThemes = document.getElementById('themes');
+  var elBgs = document.getElementById('bgs');
+  var elCount = document.getElementById('count');
+  var elCountVal = document.getElementById('countVal');
+  var elImmerse = document.getElementById('immerse');
+  var elReveal = document.getElementById('reveal');
+  var elHint = document.getElementById('hint');
+  var elIntro = document.getElementById('intro');
+
+  var HINTS = {
+    gather: '손끝을 따라 나비가 모여듭니다',
+    scatter: '화면을 톡 누르면 나비가 사뿐히 흩날립니다',
+    summon: '누를 때마다 그 자리에 나비가 피어납니다'
+  };
+
+  var HINTS_CAM = {
+    gather: '손을 움직이면 나비가 그 손길을 따라 모여듭니다',
+    scatter: '손이 지나가면 나비가 반짝이며 흩어집니다',
+    summon: '손을 크게 흔들면 그 자리에서 새 나비가 피어납니다'
+  };
+  function showHintCam() {
+    if (MOT.on && MOT.ready) showHint(HINTS_CAM[S.mode], 3800);
+  }
+
+  function placeHint() {
+    var dock = document.getElementById('dock');
+    var h = dock ? dock.offsetHeight : 170;
+    elHint.style.bottom = (h + 26) + 'px';
+  }
+  window.addEventListener('resize', placeHint);
+  if (typeof ResizeObserver === 'function') {
+    try {
+      new ResizeObserver(function () { placeHint(); }).observe(document.getElementById('dock'));
+    } catch (eRO) {}
+  }
+
+  var ACCENTS = {
+    cyan: { accent: '#5ee7ff', soft: 'rgba(94,231,255,.18)', deep: '#1587ab' },
+    pastel: { accent: '#e7a9ff', soft: 'rgba(231,169,255,.18)', deep: '#9a5bb8' },
+    gold: { accent: '#ffc46b', soft: 'rgba(255,196,107,.18)', deep: '#bc7c1c' },
+    rainbow: { accent: '#9df0d0', soft: 'rgba(157,240,208,.18)', deep: '#2a9c81' }
+  };
+
+  function syncUI() {
+    var mBtns = elModes.querySelectorAll('button');
+    for (var i = 0; i < mBtns.length; i++) {
+      mBtns[i].classList.toggle('on', mBtns[i].dataset.mode === S.mode);
+    }
+    var tBtns = elThemes.querySelectorAll('button');
+    for (var j = 0; j < tBtns.length; j++) {
+      tBtns[j].classList.toggle('on', tBtns[j].dataset.theme === S.theme);
+    }
+    var bBtns = elBgs.querySelectorAll('button');
+    for (var k = 0; k < bBtns.length; k++) {
+      bBtns[k].classList.toggle('on', bBtns[k].dataset.bg === S.bg);
+    }
+    elCount.value = String(S.count);
+    elCountVal.textContent = S.count + '마리';
+    var pct = ((S.count - 15) / 85) * 100;
+    document.documentElement.style.setProperty('--pct', pct.toFixed(1) + '%');
+    var ac = ACCENTS[S.theme] || ACCENTS.cyan;
+    document.documentElement.style.setProperty('--accent', isLight() ? ac.deep : ac.accent);
+    document.documentElement.style.setProperty('--accent-soft', isLight() ? 'rgba(180,110,60,.16)' : ac.soft);
+    document.body.classList.toggle('light-ui', isLight());
+  }
+
+  var hintTimer = 0;
+  function showHint(text, ms) {
+    elHint.textContent = text || HINTS[S.mode];
+    elHint.classList.add('show');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(function () { elHint.classList.remove('show'); }, ms || 3400);
+  }
+  function hideHintSoon() {
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(function () { elHint.classList.remove('show'); }, 900);
+  }
+
+  elModes.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-mode]');
+    if (!btn) return;
+    S.mode = btn.dataset.mode;
+    lsSet('butterflyWall.mode', S.mode);
+    syncUI();
+    if (MOT.on && MOT.ready) showHintCam();
+    else showHint();
+  });
+
+  elThemes.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-theme]');
+    if (!btn) return;
+    S.theme = btn.dataset.theme;
+    lsSet('butterflyWall.theme', S.theme);
+    glowCache.clear();
+    syncUI();
+  });
+
+  elBgs.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-bg]');
+    if (!btn) return;
+    S.bg = btn.dataset.bg;
+    lsSet('butterflyWall.bg', S.bg);
+    glowCache.clear();
+    paintBackground();
+    syncUI();
+    ctx.globalAlpha = 1;
+    ctx.drawImage(bgCanvas, 0, 0, W, H);
+  });
+
+  elCount.addEventListener('input', function () {
+    S.count = clampCount(parseInt(elCount.value, 10));
+    elCountVal.textContent = S.count + '마리';
+    var pct = ((S.count - 15) / 85) * 100;
+    document.documentElement.style.setProperty('--pct', pct.toFixed(1) + '%');
+    syncCount(false);
+  });
+  elCount.addEventListener('change', function () {
+    lsSet('butterflyWall.count', S.count);
+  });
+
+  function setImmersive(on) {
+    document.body.classList.toggle('immersive', on);
+    if (on) {
+      elHint.classList.remove('show');
+      // 큰 화면에서는 전체화면까지 시도 (앱에서는 무시될 수 있음)
+      try {
+        if (window.innerWidth >= 760 && document.documentElement.requestFullscreen) {
+          var pr = document.documentElement.requestFullscreen();
+          if (pr && pr.catch) pr.catch(function () {});
+        }
+      } catch (err) {}
+    } else {
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          var px = document.exitFullscreen();
+          if (px && px.catch) px.catch(function () {});
+        }
+      } catch (err2) {}
+    }
+    var r = elReveal;
+    r.setAttribute('aria-label', on ? '컨트롤 열기' : '컨트롤 숨기기');
+  }
+
+  elImmerse.addEventListener('click', function () { setImmersive(true); });
+  elReveal.addEventListener('click', function () { setImmersive(false); });
+
+  /* ── 카메라 UI ── */
+  var elCamToggle = document.getElementById('camToggle');
+  var elCamFlip = document.getElementById('camFlip');
+  var elCamPreview = document.getElementById('camPreview');
+  var elPipClose = document.getElementById('pipClose');
+  var elBannerAction = document.getElementById('bannerAction');
+  var elBannerClose = document.getElementById('bannerClose');
+
+  if (elCamToggle) elCamToggle.addEventListener('click', function () { cameraToggle(); });
+  if (elCamFlip) elCamFlip.addEventListener('click', function () { cameraFlip(); });
+  if (elCamPreview) elCamPreview.addEventListener('click', function () { setPreview(!MOT.preview); });
+  if (elPipClose) elPipClose.addEventListener('click', function () {
+    setPreview(false);
+    showHint('미리보기를 껐습니다. 다시 켜려면 ◲ 미리보기를 누르세요', 2800);
+  });
+  if (elBannerAction) elBannerAction.addEventListener('click', function () {
+    var fn = bannerAction;
+    if (fn) fn();
+  });
+  if (elBannerClose) elBannerClose.addEventListener('click', hideBanner);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '1') { S.mode = 'gather'; lsSet('butterflyWall.mode', S.mode); syncUI(); showHint(); }
+    else if (e.key === '2') { S.mode = 'scatter'; lsSet('butterflyWall.mode', S.mode); syncUI(); showHint(); }
+    else if (e.key === '3') { S.mode = 'summon'; lsSet('butterflyWall.mode', S.mode); syncUI(); showHint(); }
+    else if (e.key === 'c' || e.key === 'C') { cameraToggle(); }
+    else if (e.key === 'p' || e.key === 'P') { if (MOT.on) setPreview(!MOT.preview); }
+    else if (e.key === 'f' || e.key === 'F') { cameraFlip(); }
+    else if (e.key === 'h' || e.key === 'H' || e.key === 'Escape') {
+      setImmersive(!document.body.classList.contains('immersive'));
+    }
+  });
+
+  /* ══════════════════════════════════════════════
+     시작
+     ══════════════════════════════════════════════ */
+  resize();
+  syncCount(true);
+  motionInit();
+  // 첫 프레임 나비들이 화면 전체에 퍼져 있도록 몇 걸음 미리 진행
+  for (var pre = 0; pre < 40; pre++) update(1 / 30, pre / 30);
+  syncUI();
+  placeHint();
+  setTimeout(function () { showHint(); }, 3200);
+  setTimeout(function () {
+    if (elIntro.parentNode) elIntro.parentNode.removeChild(elIntro);
+  }, 5400);
+  requestAnimationFrame(loop);
+
+  // 화면 상태를 밖에서 확인할 수 있는 읽기 전용 창구
+  window.__butterflyWall = {
+    state: function () {
+      return {
+        camera: MOT.on,
+        ready: MOT.ready,
+        starting: MOT.starting,
+        facing: MOT.facing,
+        mirror: MOT.mirror,
+        noise: Math.round(MOT.noise * 100) / 100,
+        targets: MOT.targets.map(function (t) {
+          return { x: Math.round(t.x), y: Math.round(t.y), s: Math.round(t.strength * 100) / 100 };
+        })
+      };
+    },
+    view: function () {
+      return { mode: S.mode, theme: S.theme, bg: S.bg, count: butterflies.length, w: W, h: H };
+    }
+  };
+})();
+</script>
+</body>
+</html>
